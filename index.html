@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tee Store</title>
+<style>
+:root{--bg:#f7f6f3;--card:#fff;--ink:#1c1c1c;--mute:#6b6b6b;--line:#e4e2dc;--accent:#1f7a4d;--accent-ink:#fff;--bad:#b3261e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#161615;--card:#222221;--ink:#f1efe9;--mute:#a09d94;--line:#363532;--accent:#3fb97d;--accent-ink:#0b1a12;--bad:#ff8a80;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#161615;--card:#222221;--ink:#f1efe9;--mute:#a09d94;--line:#363532;--accent:#3fb97d;--accent-ink:#0b1a12;--bad:#ff8a80;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line);background:var(--card)}
+header h1{font-size:1.2rem;margin:0}
+a{color:var(--accent)}
+main{max-width:980px;margin:0 auto;padding:18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.pic{font-size:3.4rem;text-align:center;background:var(--bg);border-radius:10px;padding:10px}
+.price{font-weight:700}
+.tag{font-size:.8rem;color:var(--bad);font-weight:600}
+.low{font-size:.8rem;color:var(--mute)}
+button,select,input{font:inherit;color:var(--ink)}
+button{border:1px solid var(--line);background:var(--card);padding:9px 14px;border-radius:10px;cursor:pointer}
+button.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}
+input,select{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+label{display:block;font-size:.85rem;color:var(--mute);margin:10px 0 4px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.cart{position:sticky;bottom:0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:18px}
+.sm{padding:5px 11px}
+.box{max-width:380px;margin:40px auto}
+.note{font-size:.85rem;color:var(--mute)}
+.err{color:var(--bad);font-size:.9rem}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:560px}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line)}
+.out{opacity:.6}
+</style>
+</head>
+<body>
+<header><h1>👕 Tee Store</h1><div id="nav"></div></header>
+<main id="app"></main>
+<script id="state" type="application/json">{"products":[{"id":"p1","name":"Classic White Tee","price":399,"stock":20,"out":false},{"id":"p2","name":"Black Oversized Tee","price":549,"stock":12,"out":false},{"id":"p3","name":"Navy Polo Tee","price":599,"stock":0,"out":false}]}</script>
+<script>
+const SHOP_PHONE="916385505345";
+const ADMIN_USER="manikandanmani3008@gmail.com", ADMIN_PASS="Apple@2026";
+let S=JSON.parse(document.getElementById("state").textContent);
+let cart={}, dirty=false, msg="";
+const $=s=>document.querySelector(s), app=$("#app"), nav=$("#nav");
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const isAdmin=()=>{try{return sessionStorage.getItem("adm")==="1"}catch(e){return false}};
+const avail=p=>!p.out&&p.stock>0;
+const emoji=["👕","🎽","👚"];
+
+function route(){ if(location.hash==="#admin") return isAdmin()?adminView():loginView(); customerView(); }
+window.addEventListener("hashchange",route);
+
+/* ---------- Customer ---------- */
+function customerView(){
+  nav.innerHTML='<a href="#admin" class="note">Admin</a>';
+  app.innerHTML='<h2 style="margin-top:0">Choose your T-shirt</h2><p class="note">Pick your shirts, then send your order on WhatsApp. We’ll confirm it with you.</p><div class="grid" id="g"></div><div class="cart" id="cart"></div>';
+  $("#g").innerHTML=S.products.map((p,i)=>{
+    const ok=avail(p), q=cart[p.id]||0;
+    return `<div class="card ${ok?"":"out"}"><div class="pic">${emoji[i%3]}</div><div>${esc(p.name)}</div><div class="price">₹${esc(p.price)}</div>
+    ${ok?(p.stock<=5?`<div class="low">Only ${p.stock} left</div>`:""):'<div class="tag">Out of stock</div>'}
+    ${ok?(q?`<div class="row"><button class="sm" data-m="${p.id}">−</button><b>${q}</b><button class="sm" data-a="${p.id}">+</button></div>`:`<button class="pri" data-a="${p.id}">Add to order</button>`):'<button disabled>Unavailable</button>'}</div>`}).join("")||'<p>No products yet.</p>';
+  app.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>{const p=S.products.find(x=>x.id===b.dataset.a);cart[p.id]=Math.min((cart[p.id]||0)+1,p.stock);customerView()});
+  app.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{const id=b.dataset.m;cart[id]--;if(cart[id]<=0)delete cart[id];customerView()});
+  renderCart();
+}
+function renderCart(){
+  const items=S.products.filter(p=>cart[p.id]&&avail(p)), total=items.reduce((a,p)=>a+p.price*cart[p.id],0), c=$("#cart");
+  if(!items.length){c.innerHTML='<span class="note">Your order is empty. Add a T-shirt above.</span>';return}
+  c.innerHTML=`<b>Your order</b>${items.map(p=>`<div class="row" style="justify-content:space-between"><span>${esc(p.name)} × ${cart[p.id]}</span><span>₹${p.price*cart[p.id]}</span></div>`).join("")}
+  <div class="row" style="justify-content:space-between"><b>Total</b><b>₹${total}</b></div>
+  <label>Your name</label><input id="cn" autocomplete="name">
+  <label>Phone number</label><input id="cp" type="tel" autocomplete="tel">
+  <label>Size</label><select id="cs"><option>S</option><option>M</option><option selected>L</option><option>XL</option><option>XXL</option></select>
+  <label>Delivery address</label><input id="ca" autocomplete="street-address">
+  <p class="err" id="ce"></p><button class="pri" id="go" style="width:100%">Order on WhatsApp</button>`;
+  $("#go").onclick=()=>{
+    const n=$("#cn").value.trim(),ph=$("#cp").value.trim(),ad=$("#ca").value.trim();
+    if(!n||!ph||!ad){$("#ce").textContent="Please fill in your name, phone and address.";return}
+    const lines=items.map(p=>`• ${p.name} – ₹${p.price} × ${cart[p.id]} = ₹${p.price*cart[p.id]}`).join("\n");
+    const text=`New T-shirt order\n\n${lines}\n\nSize: ${$("#cs").value}\nTotal: ₹${total}\n\nName: ${n}\nPhone: ${ph}\nAddress: ${ad}`;
+    const q=encodeURIComponent(text), web="https://wa.me/"+SHOP_PHONE+"?text="+q;
+    if(/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)){
+      /* phone: open the WhatsApp app directly; fall back to wa.me if the app link is blocked */
+      const t=setTimeout(()=>{if(!document.hidden)window.open(web,"_blank")},1200);
+      document.addEventListener("visibilitychange",()=>clearTimeout(t),{once:true});
+      window.open("whatsapp://send?phone="+SHOP_PHONE+"&text="+q,"_blank");
+    } else window.open(web,"_blank");
+  };
+}
+
+/* ---------- Admin ---------- */
+function loginView(){
+  nav.innerHTML='<a href="#" class="note">← Shop</a>';
+  app.innerHTML=`<div class="card box"><h2 style="margin:0">Admin login</h2><label>Email</label><input id="u" type="email" autocomplete="username"><label>Password</label><input id="p" type="password" autocomplete="current-password"><p class="err" id="e"></p><button class="pri" id="l">Log in</button></div>`;
+  $("#l").onclick=()=>{
+    if($("#u").value.trim()===ADMIN_USER&&$("#p").value===ADMIN_PASS){try{sessionStorage.setItem("adm","1")}catch(e){} adminView()}
+    else $("#e").textContent="Wrong email or password.";
+  };
+}
+function adminView(){
+  nav.innerHTML='<a href="#" class="note">View shop</a> &nbsp; <button class="sm" id="lo">Log out</button>';
+  $("#lo").onclick=()=>{try{sessionStorage.removeItem("adm")}catch(e){} location.hash="";route()};
+  app.innerHTML=`<h2 style="margin-top:0">Admin dashboard</h2>
+  <div class="card" style="margin-bottom:14px"><b>Add a T-shirt</b><div class="row"><input id="an" placeholder="Name" style="flex:2;min-width:140px"><input id="ap" type="number" min="0" placeholder="Price ₹" style="flex:1;min-width:90px"><input id="as" type="number" min="0" placeholder="Stock" style="flex:1;min-width:80px"><button class="pri" id="ad">Add</button></div></div>
+  <div class="scroll"><table><thead><tr><th>Name</th><th>Price ₹</th><th>Stock</th><th>Status</th><th></th></tr></thead><tbody id="tb"></tbody></table></div>
+  <div class="row" style="margin-top:14px"><button class="pri" id="pub" ${dirty?"":"disabled"}>Save &amp; publish to customers</button><span class="note" id="m">${esc(msg)}</span></div>
+  <p class="note">Changes are visible to customers only after you press Save &amp; publish.</p>`;
+  $("#tb").innerHTML=S.products.map(p=>`<tr class="${avail(p)?"":"out"}"><td><input data-n="${p.id}" value="${esc(p.name)}"></td><td><input data-pr="${p.id}" type="number" min="0" value="${p.price}" style="width:90px"></td>
+  <td><div class="row"><button class="sm" data-d="${p.id}">−</button><b>${p.stock}</b><button class="sm" data-i="${p.id}">+</button></div></td>
+  <td><button class="sm" data-o="${p.id}">${p.out?"Mark in stock":"Mark out of stock"}</button><div class="${avail(p)?"low":"tag"}">${avail(p)?"Available":"Out of stock"}</div></td>
+  <td><button class="sm" data-x="${p.id}">Remove</button></td></tr>`).join("");
+  const f=id=>S.products.find(p=>p.id===id), ch=()=>{dirty=true;msg="";adminView()};
+  app.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{f(b.dataset.i).stock++;ch()});
+  app.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>{const p=f(b.dataset.d);p.stock=Math.max(0,p.stock-1);ch()});
+  app.querySelectorAll("[data-o]").forEach(b=>b.onclick=()=>{const p=f(b.dataset.o);p.out=!p.out;ch()});
+  app.querySelectorAll("[data-x]").forEach(b=>b.onclick=()=>{if(b.dataset.c){S.products=S.products.filter(p=>p.id!==b.dataset.x);ch()}else{b.dataset.c=1;b.textContent="Sure?"}});
+  app.querySelectorAll("[data-n]").forEach(i=>i.onchange=()=>{f(i.dataset.n).name=i.value.trim()||"Untitled";dirty=true;$("#pub").disabled=false});
+  app.querySelectorAll("[data-pr]").forEach(i=>i.onchange=()=>{f(i.dataset.pr).price=Math.max(0,+i.value||0);dirty=true;$("#pub").disabled=false});
+  $("#ad").onclick=()=>{const n=$("#an").value.trim(),pr=+$("#ap").value,st=+$("#as").value;if(!n||!(pr>=0)||!$("#ap").value){msg="Enter a name and a price.";$("#m").textContent=msg;return}
+    S.products.push({id:"p"+Date.now(),name:n,price:pr,stock:Math.max(0,st||0),out:false});ch()};
+  $("#pub").onclick=publish;
+}
+async function publish(){
+  const m=$("#m");m.textContent="Saving…";
+  try{
+    const art=await claude.use("artifact");
+    if(!art){m.textContent="Publishing isn’t available here. Open this page as its owner in Claude.";return}
+    const c=document.documentElement.cloneNode(true);
+    c.querySelector("#app").innerHTML="";c.querySelector("#nav").innerHTML="";
+    c.querySelector("#state").textContent=JSON.stringify(S).replace(/</g,"\\u003c");
+    await art.publish("<!DOCTYPE html>\n"+c.outerHTML);
+    dirty=false;m.textContent="Saved ✓";
+  }catch(e){m.textContent=(e&&e.code==="conflict")?"Someone else saved first. Reloading…":"Could not save. Only the page owner can publish changes."}
+}
+route();
+</script>
+</body>
+</html>
